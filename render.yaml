@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: kinoplan-artemkush02
+    runtime: python
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --browser.gatherUsageStats false
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: TMDB_TOKEN
+        sync: false

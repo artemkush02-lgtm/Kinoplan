@@ -1,5 +1,7 @@
 # 🎞️ КиноПлан
 
+[Развернуть на Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fartemkush02-lgtm%2FKinoplan)
+
 Практическая работа №5 по заданию MovieMatch.
 
 ## Проблема
