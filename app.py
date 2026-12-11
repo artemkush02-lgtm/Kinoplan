@@ -105,8 +105,17 @@ def render_movie(movie, position):
         st.write(movie.get("overview") or "Описание отсутствует.")
 
         movie_id = movie.get("id")
-        if type(movie_id) is int and movie_id > 0:
-            st.link_button("Открыть на TMDB", f"{MOVIE_PAGE}{movie_id}")
+        movie_page = f"{MOVIE_PAGE}{movie_id}" if type(movie_id) is int and movie_id > 0 else None
+        with st.expander("Подробнее о фильме"):
+            original_title = movie.get("original_title") or "не указано"
+            release_date = movie.get("release_date") or "не указана"
+            original_language = movie.get("original_language") or "не указан"
+            st.text(f"Оригинальное название — {original_title}")
+            st.text(f"Дата выхода — {release_date}")
+            st.text(f"Язык оригинала — {original_language}")
+            if movie_page:
+                st.link_button("Открыть на TMDB", movie_page)
+        if movie_page:
             saved = st.session_state.saved_movies
             if movie_id in saved:
                 st.caption("В списке «На потом»")

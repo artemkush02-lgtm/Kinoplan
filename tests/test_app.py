@@ -105,9 +105,22 @@ class KinoPlanTests(unittest.TestCase):
         self.image.assert_not_called()
 
     def test_saved_list_and_film_link(self):
-        movie = {"id": 42, "title": "Фильм для списка"}
+        movie = {
+            "id": 42,
+            "title": "Фильм для списка",
+            "original_title": "A Film for Later",
+            "release_date": "2020-03-14",
+            "original_language": "en",
+        }
         self.get.return_value = api_response({"results": [movie]})
         self.click("Найти фильмы")
+        details = self.app.expander[0]
+        self.assertEqual(details.label, "Подробнее о фильме")
+        self.assertEqual([item.value for item in details.text], [
+            "Оригинальное название — A Film for Later",
+            "Дата выхода — 2020-03-14",
+            "Язык оригинала — en",
+        ])
         self.assertEqual(self.app.link_button[0].proto.url, "https://www.themoviedb.org/movie/42")
         self.click("Добавить на потом")
         self.assertEqual(self.app.session_state.saved_movies, {42: movie})
