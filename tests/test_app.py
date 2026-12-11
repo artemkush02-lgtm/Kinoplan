@@ -1,11 +1,13 @@
 import json
 import os
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
 import requests
 import streamlit as st
+from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 
@@ -55,16 +57,26 @@ class KinoPlanTests(unittest.TestCase):
             for number in range(4)
         ]
         payload = {"results": movies, "page": 1}
-        self.get.return_value = api_response(payload)
+        buffer = BytesIO()
+        Image.new("RGB", (2, 2)).save(buffer, format="PNG")
+        image_bytes = buffer.getvalue()
+        poster_response = requests.Response()
+        poster_response.status_code = 200
+        poster_response.headers["Content-Type"] = "image/png"
+        poster_response._content = image_bytes
+        self.get.side_effect = [api_response(payload), poster_response]
         self.app.selectbox[0].select("Посмотреть что-то про будущее")
         self.app.selectbox[2].select("По зрительской оценке")
         self.app.slider[0].set_value(7.5)
         self.app.slider[1].set_value((2015, 2020))
         self.click("Найти фильмы")
 
-        self.get.assert_called_once()
-        self.assertEqual(self.get.call_args.args, (API_URL,))
-        kwargs = self.get.call_args.kwargs
+        self.assertEqual(self.get.call_count, 2)
+        discover_call, poster_call = self.get.call_args_list
+        self.assertEqual(discover_call.args, (API_URL,))
+        self.assertEqual(poster_call.args, ("https://image.tmdb.org/t/p/w342/poster.jpg",))
+        self.assertEqual(poster_call.kwargs, {"timeout": 4})
+        kwargs = discover_call.kwargs
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer mock-token")
         self.assertEqual(kwargs["timeout"], 10)
         self.assertEqual(kwargs["params"], {
@@ -79,9 +91,18 @@ class KinoPlanTests(unittest.TestCase):
         })
         self.assertEqual([item.value for item in self.app.subheader], ["Фильм 0", "Фильм 1", "Фильм 2"])
         self.assertEqual(self.image.call_count, 3)
+        self.image.assert_called_with(image_bytes, width=130)
         self.assertIn("Голосов на TMDB — 1 540", [item.value for item in self.app.caption])
         self.assertEqual(json.loads(self.app.json[0].value), payload)
         self.assertIn("not endorsed or certified by TMDB", self.app.caption[-1].value)
+
+    def test_poster_failure_keeps_movie_card(self):
+        payload = {"results": [{"title": "Фильм", "poster_path": "/offline.jpg"}]}
+        self.get.side_effect = [api_response(payload), requests.exceptions.Timeout()]
+        self.click("Найти фильмы")
+        self.assertEqual([item.value for item in self.app.subheader], ["Фильм"])
+        self.assertIn("Постер временно недоступен", [item.value for item in self.app.caption])
+        self.image.assert_not_called()
 
     def test_saved_list_and_film_link(self):
         movie = {"id": 42, "title": "Фильм для списка"}

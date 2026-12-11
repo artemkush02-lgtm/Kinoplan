@@ -73,11 +73,24 @@ def search_movies(mood, company, min_rating, years, order):
         st.error(str(error))
 
 
+@st.cache_data(ttl=3600, max_entries=64, show_spinner=False)
+def get_poster(poster_path):
+    response = requests.get(POSTER_BASE + poster_path, timeout=4)
+    response.raise_for_status()
+    if not response.headers.get("Content-Type", "").startswith("image/"):
+        raise ValueError("TMDB не вернул изображение.")
+    return response.content
+
+
 def render_movie(movie, position):
     poster, details = st.columns([1, 3])
     with poster:
-        if movie.get("poster_path"):
-            st.image(POSTER_BASE + movie["poster_path"], width=130)
+        poster_path = movie.get("poster_path")
+        if poster_path:
+            try:
+                st.image(get_poster(poster_path), width=130)
+            except (OSError, ValueError):
+                st.caption("Постер временно недоступен")
         else:
             st.caption("Постер отсутствует")
     with details:
